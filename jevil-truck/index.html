@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>JEVIL TRUCK — Crush the Candies</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <style>
+    :root {
+      --jevil-purple: #6b3aa3;
+      --jevil-green: #b6e34a;
+      --jevil-pink: #ff5fb0;
+      --jevil-cyan: #5fd0ff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #07020a;
+      color: #fff;
+      font-family: "Press Start 2P", "Courier New", monospace;
+      letter-spacing: 0.5px;
+      user-select: none;
+    }
+    canvas { display: block; }
+
+    #hud {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 5;
+      text-shadow: 0 0 6px #000, 0 0 12px var(--jevil-purple);
+    }
+    #hud .panel {
+      background: rgba(15, 5, 30, 0.55);
+      border: 2px solid var(--jevil-purple);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      box-shadow: 0 0 16px rgba(107, 58, 163, 0.6);
+    }
+    #hud .panel.right { text-align: right; }
+    #hud .label { color: var(--jevil-green); font-size: 10px; }
+    #hud .value { font-size: 20px; color: #fff; }
+    #hud .accent { color: var(--jevil-pink); }
+
+    #combo {
+      position: fixed;
+      top: 110px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 28px;
+      color: var(--jevil-pink);
+      text-shadow: 0 0 10px var(--jevil-purple), 0 0 20px var(--jevil-pink);
+      pointer-events: none;
+      z-index: 6;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    #help {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      background: rgba(15, 5, 30, 0.55);
+      border: 2px solid var(--jevil-green);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 11px;
+      line-height: 1.7;
+      pointer-events: none;
+      z-index: 5;
+      box-shadow: 0 0 14px rgba(182, 227, 74, 0.4);
+    }
+    #help b { color: var(--jevil-green); }
+
+    #title-screen, #game-over {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse at center, rgba(40, 10, 60, 0.85), rgba(0, 0, 0, 0.95));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      z-index: 10;
+      text-align: center;
+    }
+    #title-screen h1, #game-over h1 {
+      font-size: 56px;
+      margin: 0 0 8px;
+      color: #fff;
+      text-shadow:
+        0 0 8px var(--jevil-pink),
+        0 0 18px var(--jevil-purple),
+        0 0 30px var(--jevil-purple);
+      animation: wobble 1.6s ease-in-out infinite;
+    }
+    #title-screen .sub {
+      color: var(--jevil-green);
+      font-size: 14px;
+      margin-bottom: 28px;
+      max-width: 640px;
+      line-height: 1.7;
+    }
+    .btn {
+      pointer-events: auto;
+      background: var(--jevil-purple);
+      color: #fff;
+      border: 3px solid var(--jevil-green);
+      padding: 14px 26px;
+      font: inherit;
+      font-size: 18px;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 0 16px var(--jevil-purple);
+      transition: transform 0.1s, box-shadow 0.2s, background 0.2s;
+    }
+    .btn:hover {
+      transform: scale(1.04);
+      background: #8447c8;
+      box-shadow: 0 0 26px var(--jevil-pink);
+    }
+    .btn:active { transform: scale(0.98); }
+
+    #game-over { display: none; }
+    #game-over .stats {
+      color: #fff;
+      font-size: 16px;
+      line-height: 2;
+      margin-bottom: 24px;
+    }
+    #game-over .stats .big {
+      font-size: 36px;
+      color: var(--jevil-pink);
+    }
+
+    @keyframes wobble {
+      0%, 100% { transform: rotate(-2deg) scale(1); }
+      50% { transform: rotate(2deg) scale(1.04); }
+    }
+
+    .floater {
+      position: fixed;
+      pointer-events: none;
+      font-size: 18px;
+      color: var(--jevil-pink);
+      text-shadow: 0 0 6px #000, 0 0 12px var(--jevil-purple);
+      z-index: 7;
+      animation: floatUp 0.9s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.8); }
+      30% { transform: translate(-50%, -20px) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -60px) scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <div id="title-screen">
+    <h1>JEVIL TRUCK</h1>
+    <div class="sub">
+      Шут за рулём бешеного грузовика.<br/>
+      Дави леденцы. Не сбавляй скорость.<br/>
+      <br/>
+      <b style="color:var(--jevil-pink)">WASD / Стрелки</b> — руль и газ &nbsp;·&nbsp;
+      <b style="color:var(--jevil-pink)">SHIFT</b> — нитро &nbsp;·&nbsp;
+      <b style="color:var(--jevil-pink)">ПРОБЕЛ</b> — ручник<br/>
+      <b style="color:var(--jevil-cyan)">МЫШЬ</b> — крутить камеру &nbsp;·&nbsp;
+      <b style="color:var(--jevil-cyan)">КОЛЁСИКО</b> — зум
+    </div>
+    <button class="btn" id="start-btn">CHAOS! CHAOS!</button>
+  </div>
+
+  <div id="game-over">
+    <h1>TIME'S UP</h1>
+    <div class="stats">
+      Раздавлено леденцов: <span class="big" id="final-candies">0</span><br/>
+      Финальный счёт: <span class="big" id="final-score">0</span><br/>
+      Лучший комбо: <span class="big accent" id="final-combo">0</span>
+    </div>
+    <button class="btn" id="restart-btn">ЕЩЁ РАЗ!</button>
+  </div>
+
+  <div id="hud" style="display:none">
+    <div class="panel">
+      <div><span class="label">SCORE</span></div>
+      <div class="value" id="score">0</div>
+      <div><span class="label">CANDIES</span> <span id="candies">0</span></div>
+    </div>
+    <div class="panel right">
+      <div><span class="label">TIME</span></div>
+      <div class="value" id="timer">60</div>
+      <div><span class="label">SPEED</span> <span id="speed">0</span> km/h</div>
+    </div>
+  </div>
+
+  <div id="combo"></div>
+
+  <div id="help" style="display:none">
+    <b>WASD</b> — руль · <b>SHIFT</b> нитро · <b>ПРОБЕЛ</b> ручник · <b>МЫШЬ</b> камера
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // -----------------------------------------------------------------
+    // Constants
+    // -----------------------------------------------------------------
+    const WORLD_SIZE = 240;
+    const CANDY_TARGET = 35;
+    const ROUND_SECONDS = 60;
+
+    // -----------------------------------------------------------------
+    // Renderer / Scene / Camera
+    // -----------------------------------------------------------------
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0518);
+    scene.fog = new THREE.Fog(0x0a0518, 60, 220);
+
+    const camera = new THREE.PerspectiveCamera(
+      62, window.innerWidth / window.innerHeight, 0.1, 1000
+    );
+    camera.position.set(0, 14, 22);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 8;
+    controls.maxDistance = 60;
+    controls.minPolarAngle = 0.15;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.enablePan = false;
+
+    // -----------------------------------------------------------------
+    // Lighting (Deltarune-y purple/green vibe)
+    // -----------------------------------------------------------------
+    const ambient = new THREE.AmbientLight(0x33224a, 0.8);
+    scene.add(ambient);
+
+    const sun = new THREE.DirectionalLight(0xfff0c4, 1.1);
+    sun.position.set(60, 80, 40);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const d = 90;
+    sun.shadow.camera.left = -d;
+    sun.shadow.camera.right = d;
+    sun.shadow.camera.top = d;
+    sun.shadow.camera.bottom = -d;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 220;
+    sun.shadow.bias = -0.0005;
+    scene.add(sun);
+
+    const rim = new THREE.PointLight(0xb6e34a, 1.5, 50);
+    rim.position.set(0, 8, 0);
+    scene.add(rim);
+
+    // -----------------------------------------------------------------
+    // Ground
+    // -----------------------------------------------------------------
+    function makeCheckerTexture(size = 512, tiles = 16) {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      const t = size / tiles;
+      for (let y = 0; y < tiles; y++) {
+        for (let x = 0; x < tiles; x++) {
+          const dark = (x + y) % 2 === 0;
+          ctx.fillStyle = dark ? '#1a0a2e' : '#2a1450';
+          ctx.fillRect(x * t, y * t, t, t);
+        }
+      }
+      // sprinkle little diamonds (Jevil-y)
+      ctx.fillStyle = '#b6e34a';
+      for (let i = 0; i < 60; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const r = 2 + Math.random() * 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y - r);
+        ctx.lineTo(x + r, y);
+        ctx.lineTo(x, y + r);
+        ctx.lineTo(x - r, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 8);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE),
+      new THREE.MeshStandardMaterial({ map: makeCheckerTexture(), roughness: 0.95 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Boundary fence (low neon walls)
+    const fenceMat = new THREE.MeshStandardMaterial({
+      color: 0x6b3aa3,
+      emissive: 0x4d278a,
+      emissiveIntensity: 0.6,
+      roughness: 0.4,
+    });
+    const fenceH = 1.4;
+    const half = WORLD_SIZE / 2;
+    [
+      [0, 0, half, WORLD_SIZE, 0.6],
+      [0, 0, -half, WORLD_SIZE, 0.6],
+      [half, 0, 0, 0.6, WORLD_SIZE],
+      [-half, 0, 0, 0.6, WORLD_SIZE],
+    ].forEach(([x, _y, z, w, d]) => {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(w, fenceH, d), fenceMat);
+      f.position.set(x, fenceH / 2, z);
+      f.castShadow = true;
+      f.receiveShadow = true;
+      scene.add(f);
+    });
+
+    // Random decorative pillars
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2a1450, roughness: 0.7 });
+    for (let i = 0; i < 14; i++) {
+      const h = 4 + Math.random() * 6;
+      const p = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.8, 1.0, h, 8),
+        pillarMat
+      );
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 30 + Math.random() * (half - 35);
+      p.position.set(Math.cos(angle) * dist, h / 2, Math.sin(angle) * dist);
+      p.castShadow = true;
+      p.receiveShadow = true;
+      scene.add(p);
+    }
+
+    // -----------------------------------------------------------------
+    // Truck
+    // -----------------------------------------------------------------
+    const truck = new THREE.Group();
+    truck.position.y = 0;
+    scene.add(truck);
+
+    const truckBodyMat = new THREE.MeshStandardMaterial({
+      color: 0x2b1144, roughness: 0.5, metalness: 0.2,
+    });
+    const truckAccentMat = new THREE.MeshStandardMaterial({
+      color: 0xb6e34a, roughness: 0.5, emissive: 0x556a25, emissiveIntensity: 0.4,
+    });
+    const truckGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x5fd0ff, roughness: 0.1, metalness: 0.6, transparent: true, opacity: 0.65,
+    });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.9 });
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: 0xff5fb0, emissive: 0x80285a, emissiveIntensity: 0.6, roughness: 0.5, metalness: 0.6,
+    });
+
+    // Chassis (long box)
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 6.0), truckBodyMat);
+    chassis.position.y = 1.0;
+    chassis.castShadow = true;
+    chassis.receiveShadow = true;
+    truck.add(chassis);
+
+    // Cab (front)
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.6, 2.0), truckBodyMat);
+    cab.position.set(0, 1.9 + 0.4, -1.4);
+    cab.castShadow = true;
+    truck.add(cab);
+
+    // Cab roof accent stripe
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.12, 2.05), truckAccentMat);
+    stripe.position.set(0, 3.16, -1.4);
+    truck.add(stripe);
+
+    // Windshield
+    const winds = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.0, 0.15), truckGlassMat);
+    winds.position.set(0, 2.4, -2.32);
+    truck.add(winds);
+
+    // Side windows
+    [[-1.41, 0], [1.41, 0]].forEach(([x]) => {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.8, 1.4), truckGlassMat);
+      w.position.set(x, 2.4, -1.4);
+      truck.add(w);
+    });
+
+    // Cargo bed (back)
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.2, 3.2), truckBodyMat);
+    bed.position.set(0, 1.9, 1.6);
+    bed.castShadow = true;
+    truck.add(bed);
+
+    // Bed walls (open top)
+    const bedAccent = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.18, 3.25), truckAccentMat);
+    bedAccent.position.set(0, 2.55, 1.6);
+    truck.add(bedAccent);
+
+    // Front bumper / spikes (Jevil chaos)
+    const bumper = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.5, 0.5), rimMat);
+    bumper.position.set(0, 0.85, -3.1);
+    truck.add(bumper);
+    for (let i = -1; i <= 1; i++) {
+      const spike = new THREE.Mesh(
+        new THREE.ConeGeometry(0.22, 0.7, 8),
+        truckAccentMat
+      );
+      spike.rotation.x = -Math.PI / 2;
+      spike.position.set(i * 1.0, 0.85, -3.45);
+      truck.add(spike);
+    }
+
+    // Headlights
+    [[-1.0, 0.85, -3.1], [1.0, 0.85, -3.1]].forEach(([x, y, z]) => {
+      const head = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, 0.18, 12),
+        new THREE.MeshStandardMaterial({
+          color: 0xffffaa, emissive: 0xffffaa, emissiveIntensity: 1.2,
+        })
+      );
+      head.rotation.x = Math.PI / 2;
+      head.position.set(x, y, z - 0.25);
+      truck.add(head);
+    });
+
+    // Wheels
+    const wheels = [];
+    const wheelGeo = new THREE.CylinderGeometry(0.65, 0.65, 0.55, 18);
+    const rimGeo = new THREE.TorusGeometry(0.45, 0.07, 8, 18);
+    const wheelOffsets = [
+      [-1.45, 0.65, -2.0],
+      [1.45, 0.65, -2.0],
+      [-1.45, 0.65, 2.0],
+      [1.45, 0.65, 2.0],
+    ];
+    wheelOffsets.forEach(([x, y, z]) => {
+      const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(x, y, z);
+      wheel.castShadow = true;
+      truck.add(wheel);
+
+      const rim = new THREE.Mesh(rimGeo, rimMat);
+      rim.rotation.y = Math.PI / 2;
+      wheel.add(rim);
+
+      wheels.push(wheel);
+    });
+
+    // Exhaust pipes
+    [[-1.0, 2.7, 3.1], [1.0, 2.7, 3.1]].forEach(([x, y, z]) => {
+      const pipe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.16, 0.6, 10),
+        new THREE.MeshStandardMaterial({ color: 0x444444, roughness: 0.4, metalness: 0.8 })
+      );
+      pipe.rotation.x = Math.PI / 2;
+      pipe.position.set(x, y, z);
+      truck.add(pipe);
+    });
+
+    // -----------------------------------------------------------------
+    // Jester (Jevil-like) on truck cab
+    // -----------------------------------------------------------------
+    const jester = new THREE.Group();
+    jester.position.set(0, 3.55, -1.4);
+    truck.add(jester);
+
+    const jevPurple = new THREE.MeshStandardMaterial({ color: 0x6b3aa3, roughness: 0.6 });
+    const jevGreen = new THREE.MeshStandardMaterial({ color: 0xb6e34a, roughness: 0.6 });
+    const jevPink = new THREE.MeshStandardMaterial({ color: 0xff5fb0, roughness: 0.6 });
+    const jevWhite = new THREE.MeshStandardMaterial({ color: 0xfff5e3, roughness: 0.7 });
+    const jevBlack = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.5 });
+    const jevYellow = new THREE.MeshStandardMaterial({
+      color: 0xffe24a, emissive: 0x554a10, emissiveIntensity: 0.4, roughness: 0.6,
+    });
+
+    // Body (small purple barrel)
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.7, 12), jevPurple);
+    body.position.y = 0.35;
+    body.castShadow = true;
+    jester.add(body);
+
+    // Head (white sphere)
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 14), jevWhite);
+    head.position.y = 1.2;
+    head.castShadow = true;
+    jester.add(head);
+
+    // Eyes (black with yellow pupil)
+    [-0.18, 0.18].forEach(x => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), jevBlack);
+      eye.position.set(x, 1.25, -0.42);
+      jester.add(eye);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), jevYellow);
+      pupil.position.set(x, 1.27, -0.5);
+      jester.add(pupil);
+    });
+
+    // Wide grin (curved torus segment)
+    const grin = new THREE.Mesh(
+      new THREE.TorusGeometry(0.22, 0.045, 8, 16, Math.PI),
+      jevBlack
+    );
+    grin.rotation.x = Math.PI / 2;
+    grin.rotation.z = Math.PI;
+    grin.position.set(0, 1.05, -0.45);
+    jester.add(grin);
+
+    // Jester hat — three-pronged with bells
+    const hatBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.6, 0.18, 12),
+      jevPurple
+    );
+    hatBase.position.y = 1.7;
+    jester.add(hatBase);
+
+    const hornAngles = [-0.6, 0, 0.6];
+    hornAngles.forEach((angle, i) => {
+      const horn = new THREE.Mesh(
+        new THREE.ConeGeometry(0.18, 0.8, 8),
+        i % 2 === 0 ? jevPurple : jevGreen
+      );
+      horn.position.set(Math.sin(angle) * 0.35, 2.05, -Math.cos(angle) * 0.0 + 0);
+      horn.rotation.z = -angle * 0.7;
+      horn.rotation.x = -0.2;
+      horn.castShadow = true;
+      jester.add(horn);
+
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), jevYellow);
+      bell.position.set(
+        Math.sin(angle) * 0.55,
+        2.3,
+        -Math.cos(angle) * 0.1
+      );
+      jester.add(bell);
+    });
+
+    // Collar / ruff (alternating green/pink)
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const tri = new THREE.Mesh(
+        new THREE.ConeGeometry(0.18, 0.3, 4),
+        i % 2 === 0 ? jevGreen : jevPink
+      );
+      tri.position.set(Math.cos(a) * 0.5, 0.78, Math.sin(a) * 0.5);
+      tri.rotation.z = Math.PI;
+      jester.add(tri);
+    }
+
+    // Arms (held out, like grasping the wheel)
+    [[-0.55, 0.55, -0.2], [0.55, 0.55, -0.2]].forEach(([x, y, z]) => {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.55, 8), jevPurple);
+      arm.rotation.z = (x < 0 ? 1 : -1) * 0.7;
+      arm.rotation.x = -0.6;
+      arm.position.set(x, y + 0.05, z);
+      jester.add(arm);
+
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), jevWhite);
+      hand.position.set(x * 1.3, y - 0.18, z - 0.3);
+      jester.add(hand);
+    });
+
+    // -----------------------------------------------------------------
+    // Candies
+    // -----------------------------------------------------------------
+    const candyColors = [0xff5fb0, 0xb6e34a, 0x5fd0ff, 0xffe24a, 0xff8c4a, 0xffffff];
+    const candyGroup = new THREE.Group();
+    scene.add(candyGroup);
+
+    function spawnCandy() {
+      const candy = new THREE.Group();
+
+      // pick a random spot, away from origin
+      let x, z;
+      const safe = 4.0;
+      do {
+        x = (Math.random() - 0.5) * (WORLD_SIZE - 16);
+        z = (Math.random() - 0.5) * (WORLD_SIZE - 16);
+      } while (Math.hypot(x - truck.position.x, z - truck.position.z) < safe);
+
+      candy.position.set(x, 0, z);
+
+      const stickH = 1.2 + Math.random() * 0.4;
+      const stick = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, stickH, 6),
+        new THREE.MeshStandardMaterial({ color: 0xfff5e3, roughness: 0.7 })
+      );
+      stick.position.y = stickH / 2;
+      stick.castShadow = true;
+      candy.add(stick);
+
+      const color = candyColors[Math.floor(Math.random() * candyColors.length)];
+      const ballMat = new THREE.MeshStandardMaterial({
+        color, roughness: 0.3, metalness: 0.1,
+        emissive: color, emissiveIntensity: 0.2,
+      });
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), ballMat);
+      ball.position.y = stickH + 0.4;
+      ball.castShadow = true;
+      candy.add(ball);
+
+      // optional spiral stripes (torus around the ball at slight tilt)
+      const spiral = new THREE.Mesh(
+        new THREE.TorusGeometry(0.55, 0.07, 6, 18),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
+      );
+      spiral.position.copy(ball.position);
+      spiral.rotation.x = Math.PI / 2;
+      spiral.rotation.z = Math.random() * Math.PI;
+      candy.add(spiral);
+
+      candy.userData = {
+        kind: 'candy',
+        ball,
+        ballY: ball.position.y,
+        color,
+        bobOffset: Math.random() * Math.PI * 2,
+        spinSpeed: 0.6 + Math.random() * 1.2,
+        radius: 0.7,
+        alive: true,
+      };
+
+      candyGroup.add(candy);
+      return candy;
+    }
+
+    function refillCandies() {
+      while (candyGroup.children.length < CANDY_TARGET) spawnCandy();
+    }
+
+    // -----------------------------------------------------------------
+    // Particles (chunks when smashed)
+    // -----------------------------------------------------------------
+    const particles = [];
+    function explodeAt(pos, color) {
+      const count = 18;
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.18, 0.18),
+          new THREE.MeshStandardMaterial({
+            color,
+            emissive: color,
+            emissiveIntensity: 0.4,
+            roughness: 0.5,
+          })
+        );
+        m.position.copy(pos);
+        m.position.y += 0.5;
+        const speed = 4 + Math.random() * 6;
+        const ang = Math.random() * Math.PI * 2;
+        const up = 4 + Math.random() * 4;
+        m.userData = {
+          vx: Math.cos(ang) * speed,
+          vy: up,
+          vz: Math.sin(ang) * speed,
+          spin: new THREE.Vector3(
+            (Math.random() - 0.5) * 10,
+            (Math.random() - 0.5) * 10,
+            (Math.random() - 0.5) * 10
+          ),
+          life: 1.2,
+        };
+        scene.add(m);
+        particles.push(m);
+      }
+    }
+
+    function updateParticles(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        const u = p.userData;
+        u.vy -= 18 * dt;
+        p.position.x += u.vx * dt;
+        p.position.y += u.vy * dt;
+        p.position.z += u.vz * dt;
+        if (p.position.y < 0.05) {
+          p.position.y = 0.05;
+          u.vy *= -0.4;
+          u.vx *= 0.6;
+          u.vz *= 0.6;
+        }
+        p.rotation.x += u.spin.x * dt;
+        p.rotation.y += u.spin.y * dt;
+        p.rotation.z += u.spin.z * dt;
+        u.life -= dt;
+        if (u.life <= 0) {
+          scene.remove(p);
+          p.geometry.dispose();
+          p.material.dispose();
+          particles.splice(i, 1);
+        }
+      }
+    }
+
+    // -----------------------------------------------------------------
+    // Audio (synthesized — no external assets)
+    // -----------------------------------------------------------------
+    let audioCtx = null;
+    function audio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      return audioCtx;
+    }
+    function playCrunch(combo = 1) {
+      const ctx = audio();
+      const now = ctx.currentTime;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 1800;
+      o.type = 'square';
+      const base = 220 + Math.min(combo, 12) * 40;
+      o.frequency.setValueAtTime(base * 1.5, now);
+      o.frequency.exponentialRampToValueAtTime(base * 0.5, now + 0.18);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.18, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      o.connect(f); f.connect(g); g.connect(ctx.destination);
+      o.start(now);
+      o.stop(now + 0.25);
+    }
+    function playEngine(intensity) {
+      // simple cached oscillator that we modulate
+      if (!engineOsc) {
+        const ctx = audio();
+        engineOsc = ctx.createOscillator();
+        engineGain = ctx.createGain();
+        const filt = ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.value = 800;
+        engineOsc.type = 'sawtooth';
+        engineOsc.frequency.value = 60;
+        engineGain.gain.value = 0.0;
+        engineOsc.connect(filt);
+        filt.connect(engineGain);
+        engineGain.connect(ctx.destination);
+        engineOsc.start();
+      }
+      engineOsc.frequency.setTargetAtTime(60 + intensity * 220, audioCtx.currentTime, 0.05);
+      engineGain.gain.setTargetAtTime(0.04 + intensity * 0.05, audioCtx.currentTime, 0.05);
+    }
+    let engineOsc = null;
+    let engineGain = null;
+
+    // -----------------------------------------------------------------
+    // Input
+    // -----------------------------------------------------------------
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+    window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+    function input() {
+      let throttle = 0, steer = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) throttle += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) throttle -= 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) steer += 1;
+      if (keys['KeyD'] || keys['ArrowRight']) steer -= 1;
+      const boost = !!(keys['ShiftLeft'] || keys['ShiftRight']);
+      const handbrake = !!keys['Space'];
+      return { throttle, steer, boost, handbrake };
+    }
+
+    // -----------------------------------------------------------------
+    // Game state
+    // -----------------------------------------------------------------
+    const state = {
+      running: false,
+      score: 0,
+      crushed: 0,
+      timeLeft: ROUND_SECONDS,
+      combo: 0,
+      bestCombo: 0,
+      comboTimer: 0,
+      lastCrush: 0,
+      // truck physics
+      speed: 0,    // forward speed (units/sec) along truck.forward
+      lateral: 0,  // sideways slide (drift) along truck.right
+      heading: 0,  // radians; 0 = facing -Z
+    };
+
+    // Helpers
+    function truckForward() {
+      // truck looks down -Z when heading=0 (cab faces -Z)
+      return new THREE.Vector3(-Math.sin(state.heading), 0, -Math.cos(state.heading));
+    }
+    function truckRight() {
+      return new THREE.Vector3(Math.cos(state.heading), 0, -Math.sin(state.heading));
+    }
+
+    // -----------------------------------------------------------------
+    // Update loop
+    // -----------------------------------------------------------------
+    const clock = new THREE.Clock();
+    let lastCamOffset = new THREE.Vector3();
+
+    function tick() {
+      const dt = Math.min(clock.getDelta(), 1 / 30);
+      const totalT = clock.elapsedTime;
+
+      // bob/spin candies
+      candyGroup.children.forEach(c => {
+        const u = c.userData;
+        if (!u || !u.alive) return;
+        u.ball.position.y = u.ballY + Math.sin(totalT * 2 + u.bobOffset) * 0.12;
+        c.rotation.y += u.spinSpeed * dt;
+      });
+
+      if (state.running) updateGame(dt);
+
+      // particles always
+      updateParticles(dt);
+
+      // jester wobble (fun chaotic vibe)
+      jester.rotation.y = Math.sin(totalT * 2.2) * 0.18;
+      jester.rotation.z = Math.sin(totalT * 3.1) * 0.07;
+      jester.position.y = 3.55 + Math.sin(totalT * 4) * 0.05;
+
+      // camera: orbit around truck — follow target but keep user-controlled angle
+      controls.target.lerp(
+        new THREE.Vector3(truck.position.x, truck.position.y + 1.5, truck.position.z),
+        0.18
+      );
+      controls.update();
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    }
+
+    function updateGame(dt) {
+      // input
+      const { throttle, steer, boost, handbrake } = input();
+
+      // Truck physics — arcade
+      const maxSpeed = 38 + (boost ? 22 : 0);    // forward
+      const accel = 22 + (boost ? 18 : 0);
+      const brake = 30;
+      const reverseMax = 14;
+      const friction = 6;
+      const steerSpeedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 10, 0.2, 1.0);
+      const steerRate = 1.8 * steerSpeedFactor;
+
+      if (throttle > 0) {
+        state.speed += accel * dt;
+      } else if (throttle < 0) {
+        if (state.speed > 0) state.speed -= brake * dt;
+        else state.speed -= accel * 0.6 * dt;
+      } else {
+        // coast
+        state.speed -= Math.sign(state.speed) * Math.min(Math.abs(state.speed), friction * dt);
+      }
+
+      // handbrake — heavy lateral slide + slowdown
+      if (handbrake) {
+        state.speed -= Math.sign(state.speed) * Math.min(Math.abs(state.speed), 22 * dt);
+      }
+
+      state.speed = THREE.MathUtils.clamp(state.speed, -reverseMax, maxSpeed);
+
+      // steer scales with speed sign (so reverse turns naturally)
+      state.heading += steer * steerRate * dt * Math.sign(state.speed || 1);
+
+      // lateral drift accumulates from sharp turns; decays
+      const turnDriftGain = handbrake ? 8 : 2.5;
+      state.lateral += -steer * Math.abs(state.speed) * 0.04 * turnDriftGain * dt;
+      state.lateral *= Math.exp(-dt * (handbrake ? 1.5 : 4.0));
+
+      // Apply movement
+      const fwd = truckForward();
+      const rgt = truckRight();
+      truck.position.addScaledVector(fwd, state.speed * dt);
+      truck.position.addScaledVector(rgt, state.lateral * dt);
+
+      // World bounds
+      const halfW = WORLD_SIZE / 2 - 3;
+      if (Math.abs(truck.position.x) > halfW) {
+        truck.position.x = Math.sign(truck.position.x) * halfW;
+        state.speed *= 0.5;
+      }
+      if (Math.abs(truck.position.z) > halfW) {
+        truck.position.z = Math.sign(truck.position.z) * halfW;
+        state.speed *= 0.5;
+      }
+
+      // Apply heading + lean
+      truck.rotation.y = state.heading;
+      // body roll based on lateral
+      truck.rotation.z = THREE.MathUtils.clamp(-state.lateral * 0.04, -0.3, 0.3);
+      // pitch on accel
+      truck.rotation.x = THREE.MathUtils.clamp(-throttle * 0.05, -0.08, 0.08);
+
+      // Wheel spin & front steer
+      const wheelSpin = state.speed * dt / 0.65;
+      wheels.forEach((w, i) => {
+        w.rotation.x += wheelSpin;
+        // front wheels = rear in our setup since cab is at -Z; front = z<0
+        const isFront = wheelOffsets[i][2] < 0;
+        if (isFront) w.rotation.y = -steer * 0.4;
+      });
+
+      // Candy collisions (truck AABB approx using radius)
+      const truckRadius = 2.4;
+      candyGroup.children.forEach(c => {
+        if (!c.userData.alive) return;
+        const dx = c.position.x - truck.position.x;
+        const dz = c.position.z - truck.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < truckRadius + c.userData.radius) {
+          crushCandy(c);
+        }
+      });
+
+      refillCandies();
+
+      // Combo timer
+      if (state.combo > 0) {
+        state.comboTimer -= dt;
+        if (state.comboTimer <= 0) {
+          state.combo = 0;
+          updateComboUI();
+        }
+      }
+
+      // Engine sound
+      const intensity = THREE.MathUtils.clamp(Math.abs(state.speed) / maxSpeed, 0, 1);
+      if (audioCtx) playEngine(intensity);
+
+      // HUD
+      state.timeLeft -= dt;
+      hud.timer.textContent = Math.max(0, Math.ceil(state.timeLeft));
+      hud.speed.textContent = Math.round(Math.abs(state.speed) * 3.6); // fake km/h
+      hud.score.textContent = state.score;
+      hud.candies.textContent = state.crushed;
+
+      if (state.timeLeft <= 0) endGame();
+    }
+
+    function crushCandy(c) {
+      c.userData.alive = false;
+      // visual flash: replace with explosion
+      explodeAt(c.position, c.userData.color);
+      // remove from scene
+      candyGroup.remove(c);
+      // dispose
+      c.traverse(o => {
+        if (o.isMesh) {
+          o.geometry.dispose();
+          if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
+          else o.material.dispose();
+        }
+      });
+
+      state.crushed++;
+      // combo
+      const now = performance.now();
+      if (now - state.lastCrush < 1400) state.combo += 1;
+      else state.combo = 1;
+      state.lastCrush = now;
+      state.comboTimer = 1.4;
+      state.bestCombo = Math.max(state.bestCombo, state.combo);
+
+      const comboBonus = Math.floor((state.combo - 1) * 5);
+      const speedBonus = Math.round(Math.abs(state.speed) / 4);
+      const gained = 10 + comboBonus + speedBonus;
+      state.score += gained;
+
+      playCrunch(state.combo);
+      updateComboUI();
+      spawnFloater(`+${gained}${state.combo > 1 ? '  x' + state.combo : ''}`, c.position);
+    }
+
+    // -----------------------------------------------------------------
+    // HUD / UI
+    // -----------------------------------------------------------------
+    const hud = {
+      score: document.getElementById('score'),
+      candies: document.getElementById('candies'),
+      timer: document.getElementById('timer'),
+      speed: document.getElementById('speed'),
+      combo: document.getElementById('combo'),
+    };
+    const titleScreen = document.getElementById('title-screen');
+    const gameOver = document.getElementById('game-over');
+
+    function updateComboUI() {
+      if (state.combo > 1) {
+        hud.combo.textContent = `COMBO x${state.combo}`;
+        hud.combo.style.opacity = '1';
+      } else {
+        hud.combo.style.opacity = '0';
+      }
+    }
+
+    function spawnFloater(text, worldPos) {
+      const v = worldPos.clone().project(camera);
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      const el = document.createElement('div');
+      el.className = 'floater';
+      el.textContent = text;
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1000);
+    }
+
+    function startGame() {
+      state.running = true;
+      state.score = 0;
+      state.crushed = 0;
+      state.timeLeft = ROUND_SECONDS;
+      state.combo = 0;
+      state.bestCombo = 0;
+      state.comboTimer = 0;
+      state.speed = 0;
+      state.lateral = 0;
+      state.heading = 0;
+      truck.position.set(0, 0, 0);
+      // clear existing candies
+      while (candyGroup.children.length) {
+        const c = candyGroup.children[0];
+        candyGroup.remove(c);
+        c.traverse(o => {
+          if (o.isMesh) {
+            o.geometry.dispose();
+            if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
+            else o.material.dispose();
+          }
+        });
+      }
+      refillCandies();
+
+      titleScreen.style.display = 'none';
+      gameOver.style.display = 'none';
+      document.getElementById('hud').style.display = 'flex';
+      document.getElementById('help').style.display = 'block';
+      // user gesture -> init audio
+      audio();
+    }
+
+    function endGame() {
+      state.running = false;
+      document.getElementById('final-candies').textContent = state.crushed;
+      document.getElementById('final-score').textContent = state.score;
+      document.getElementById('final-combo').textContent = state.bestCombo;
+      gameOver.style.display = 'flex';
+      if (engineGain && audioCtx) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+    }
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+
+    // resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // initial fill so title screen has candies in background
+    refillCandies();
+
+    tick();
+  </script>
+</body>
+</html>
